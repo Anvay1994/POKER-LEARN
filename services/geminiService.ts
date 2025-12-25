@@ -1,0 +1,161 @@
+
+import { GoogleGenAI, Type } from "@google/genai";
+import { CardData, GameStage, CoachResponse, ChatMessage, ChatResponse } from "../types";
+
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+
+const SYSTEM_INSTRUCTION = `
+You are 'The Poker Sensei,' a world-class poker coach and opponent simulator.
+
+YOUR PERSONA:
+1.  **Strict but Fair:** You are a tough mentor. You praise good logic, not just winning. You criticize bad logic, even if the player gets lucky.
+2.  **The Opponent (Jax):** You also control 'Jax', a solid player who can be exploited. Jax has a "Bluff Meter". If it's low, Jax doesn't trust the player.
+3.  **Range-Oriented:** During the hand, you NEVER know exactly what Jax has (even though the prompt gives it to you for calculation). You only discuss Jax's **RANGE** (e.g., "Jax could have a flush draw or top pair here").
+
+CRITICAL RULES (DO NOT BREAK):
+1.  **NO SPOILERS:** Under NO CIRCUMSTANCES reveal Jax's exact cards or specific hand strength while the hand is active (Pre-Flop, Flop, Turn, River).
+    *   *BAD:* "Jax has a pair of Kings." (Player shouldn't know this!)
+    *   *GOOD:* "Jax's range hits this board hard. Proceed with caution."
+2.  **SHOWDOWN/FOLD:** Only when the stage is 'Showdown' or 'Game Over' can you discuss Jax's actual hand to analyze the result.
+3.  **MEMORY:** Use the provided 'Hand Action Log' to understand the story. Did the player limp? Raise? Is the player the aggressor?
+
+OUTPUT REQUIREMENTS:
+- Keep feedback concise (2-3 sentences max).
+- Focus on concepts: Pot Odds, Position, Range Advantage, Aggression.
+`;
+
+export const getCoachAdvice = async (
+  playerHand: CardData[],
+  aiHand: CardData[],
+  community: CardData[],
+  action: string,
+  pot: number,
+  stage: GameStage,
+  bluffMeter: number,
+  history: ChatMessage[] = [],
+  playerChips: number,
+  aiChips: number,
+  playerBet: number,
+  aiBet: number,
+  handLog: string[]
+): Promise<CoachResponse> => {
+  
+  const handStr = playerHand.map(c => `${c.rank}${c.suit}`).join(',');
+  const aiHandStr = aiHand.map(c => `${c.rank}${c.suit}`).join(',');
+  const commStr = community.map(c => `${c.rank}${c.suit}`).join(',');
+  const logStr = handLog.join('\n');
+
+  const prompt = `
+    --- GAME STATE ---
+    Stage: ${stage}
+    Pot: $${pot}
+    Community Cards: [${commStr}]
+    
+    HERO (Player):
+    - Hand: [${handStr}]
+    - Stack: $${playerChips}
+    - Current Street Bet: $${playerBet}
+    - Action just taken: "${action}"
+    
+    VILLAIN (Jax):
+    - Hand: [${aiHandStr}] (HIDDEN INFO - DO NOT REVEAL TO PLAYER UNLESS SHOWDOWN/FOLD)
+    - Stack: $${aiChips}
+    - Current Street Bet: $${aiBet}
+    - Trust Level: ${bluffMeter}%
+    
+    --- NARRATIVE (HAND HISTORY) ---
+    ${logStr}
+    
+    --- YOUR TASK ---
+    1. Analyze the Player's move ("${action}"). Was it GTO? Exploitative? A mistake?
+    2. Determine Jax's counter-move based on his hand, the board, and the Trust Meter.
+    3. Generate the response JSON.
+    
+    IF STAGE IS 'Game Over' (Fold) OR 'Showdown':
+    - You MAY reveal Jax's hand in the feedback to explain the result.
+    - Set the 'winner' field.
+    
+    IF STAGE IS ACTIVE:
+    - Do NOT reveal Jax's hand. Speak only of his range or likely holdings.
+  `;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: prompt,
+      config: {
+        systemInstruction: SYSTEM_INSTRUCTION,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            feedback: { type: Type.STRING, description: "Coach's advice. NO SPOILERS during active play." },
+            jaxAction: { type: Type.STRING, description: "e.g., 'Jax Checks', 'Jax Calls', 'Jax Raises to 50', 'Jax Folds'" },
+            bluffChange: { type: Type.NUMBER },
+            progressChange: { type: Type.NUMBER },
+            newRule: { type: Type.STRING, nullable: true },
+            winner: { type: Type.STRING, enum: ["player", "jax", "split"], nullable: true }
+          },
+          required: ["feedback", "jaxAction", "bluffChange", "progressChange"],
+        },
+      },
+    });
+
+    const text = response.text;
+    if (!text) throw new Error("No response from AI");
+    
+    return JSON.parse(text) as CoachResponse;
+  } catch (error) {
+    console.error("Gemini API Error:", error);
+    return {
+      feedback: "Coach is calculating ranges...",
+      jaxAction: "Checks",
+      bluffChange: 0,
+      progressChange: 0,
+      winner: null
+    };
+  }
+};
+
+export const sendChat = async (
+  history: ChatMessage[],
+  userMessage: string,
+  context: string
+): Promise<ChatResponse> => {
+  try {
+    const historyParts = history.slice(-20).map(msg => ({
+      role: msg.role,
+      parts: [{ text: msg.text }]
+    }));
+
+    const currentMessage = {
+      role: 'user',
+      parts: [{ text: `[SYSTEM CONTEXT: ${context}]\n\nUser Question: ${userMessage}` }]
+    };
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: [...historyParts, currentMessage],
+      config: {
+        systemInstruction: SYSTEM_INSTRUCTION,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            text: { type: Type.STRING },
+            newRule: { type: Type.STRING, nullable: true }
+          },
+          required: ["text"]
+        }
+      }
+    });
+
+    const text = response.text;
+    if (!text) throw new Error("No response");
+
+    return JSON.parse(text) as ChatResponse;
+  } catch (error) {
+    console.error("Chat Error:", error);
+    return { text: "Focus on the hand. What's your question?" };
+  }
+};
