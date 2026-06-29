@@ -5,9 +5,10 @@ interface CoachChatProps {
   messages: ChatMessage[];
   onSendMessage: (text: string) => void;
   isProcessing: boolean;
+  onClose?: () => void;
 }
 
-const CoachChat: React.FC<CoachChatProps> = ({ messages, onSendMessage, isProcessing }) => {
+const CoachChat: React.FC<CoachChatProps> = ({ messages, onSendMessage, isProcessing, onClose }) => {
   const [inputText, setInputText] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -28,11 +29,28 @@ const CoachChat: React.FC<CoachChatProps> = ({ messages, onSendMessage, isProces
   };
 
   return (
-    <div className="flex flex-col h-full bg-gray-900/50 rounded-xl border border-gray-700/50 overflow-hidden shadow-inner">
+    <div className="flex flex-col h-full bg-gray-900/50 md:rounded-xl md:border md:border-gray-700/50 overflow-hidden shadow-inner">
       {/* Header */}
-      <div className="bg-gray-800/80 p-3 border-b border-gray-700 flex items-center gap-2 backdrop-blur-sm">
-        <span className="text-xl">👨‍🏫</span>
-        <h2 className="text-sm font-bold text-blue-300 uppercase tracking-wider">Coach Chat</h2>
+      <div className="bg-gray-800/80 p-3 border-b border-gray-700 flex items-center justify-between backdrop-blur-sm">
+        <div className="flex items-center gap-2">
+          <span className="text-xl">👨‍🏫</span>
+          <h2 className="text-sm font-bold text-blue-300 uppercase tracking-wider">Coach Chat</h2>
+        </div>
+        {onClose && (
+          <button 
+            type="button" 
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+            className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-gray-700/50 transition-colors"
+            aria-label="Close Coach"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        )}
       </div>
 
       {/* Messages Area */}

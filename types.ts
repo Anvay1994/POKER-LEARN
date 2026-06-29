@@ -47,6 +47,7 @@ export interface GameState {
   
   // Logic Memory
   handLog: string[]; // Tracks actions within the current hand (e.g. "Player raises", "Jax calls")
+  isHandEvaluated: boolean;
 }
 
 export interface CoachResponse {

@@ -11,15 +11,27 @@ const CheatSheetModal: React.FC<CheatSheetModalProps> = ({ isOpen, onClose, rule
 
   if (!isOpen) return null;
 
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget) {
+      onClose();
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="bg-gray-800 border border-gray-700 rounded-2xl w-full max-w-6xl max-h-[90vh] overflow-hidden shadow-2xl relative flex flex-col">
+    <div 
+      onClick={handleBackdropClick}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in"
+    >
+      <div 
+        onClick={(e) => e.stopPropagation()}
+        className="bg-gray-800 border border-gray-700 rounded-2xl w-full max-w-6xl max-h-[90vh] overflow-hidden shadow-2xl relative flex flex-col"
+      >
         
         {/* Header / Tabs */}
-        <div className="flex border-b border-gray-700 bg-gray-900/50 flex-none">
+        <div className="flex border-b border-gray-700 bg-gray-900/50 flex-none relative pr-12 md:pr-0">
           <button
             onClick={() => setActiveTab('cheatSheet')}
-            className={`flex-1 py-4 text-sm md:text-base font-bold uppercase tracking-wider transition-colors ${
+            className={`flex-1 py-4 text-xs sm:text-sm md:text-base font-bold uppercase tracking-wider transition-colors ${
               activeTab === 'cheatSheet' 
                 ? 'bg-gray-800 text-emerald-400 border-b-2 border-emerald-400' 
                 : 'text-gray-500 hover:text-gray-300'
@@ -29,7 +41,7 @@ const CheatSheetModal: React.FC<CheatSheetModalProps> = ({ isOpen, onClose, rule
           </button>
           <button
             onClick={() => setActiveTab('ruleBook')}
-            className={`flex-1 py-4 text-sm md:text-base font-bold uppercase tracking-wider transition-colors ${
+            className={`flex-1 py-4 text-xs sm:text-sm md:text-base font-bold uppercase tracking-wider transition-colors ${
               activeTab === 'ruleBook' 
                 ? 'bg-gray-800 text-blue-400 border-b-2 border-blue-400' 
                 : 'text-gray-500 hover:text-gray-300'
@@ -131,12 +143,12 @@ const CheatSheetModal: React.FC<CheatSheetModalProps> = ({ isOpen, onClose, rule
                         
                         <div className="bg-black/30 p-4 rounded-xl border border-gray-600/50">
                             <p className="font-mono text-sm text-center mb-3 text-gray-300">The Calculation</p>
-                            <div className="flex justify-center items-center gap-2 text-sm md:text-base font-bold font-mono">
-                                <div className="text-red-400">Amount to Call</div>
-                                <div className="text-gray-500">÷</div>
-                                <div className="text-white">(Total Pot + Your Call)</div>
-                                <div className="text-gray-500">=</div>
-                                <div className="text-emerald-400">% Needed</div>
+                            <div className="flex flex-col sm:flex-row justify-center items-center gap-2 text-xs sm:text-sm md:text-base font-bold font-mono text-center">
+                                <div className="text-red-400 bg-red-500/10 px-2.5 py-1 rounded">Amount to Call</div>
+                                <div className="text-gray-500 rotate-90 sm:rotate-0">÷</div>
+                                <div className="text-white bg-slate-800 px-2.5 py-1 rounded">(Total Pot + Your Call)</div>
+                                <div className="text-gray-500 rotate-90 sm:rotate-0">=</div>
+                                <div className="text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded">% Equity Needed</div>
                             </div>
                         </div>
 
